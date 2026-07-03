@@ -62,11 +62,10 @@ const ROWS = 6;
 async function resolveSecondChallenge(input) {
   const operations = input.split(/\r?\n/).map((row) => row.split(" "));
   let X = 1;
-  const total = 0;
   let cycle = 1;
   const screen = new Array(ROWS)
     .fill(".")
-    .map((row) => new Array(COLS).fill(" "));
+    .map(() => new Array(COLS).fill(" "));
 
   for (const [operation, argument] of operations) {
     if (operation == "noop") {
