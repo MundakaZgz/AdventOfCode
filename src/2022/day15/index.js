@@ -1,17 +1,24 @@
-const fs = require("fs");
-const path = require("path");
+import fs from "node:fs";
+
+export async function run() {
+  const input = fs
+    .readFileSync(new URL(`./input.txt`, import.meta.url), "utf8")
+    .trim();
+  const result1 = await resolveFirstChallenge(input);
+  if (result1) {
+    console.log(`The result of part 1 is ${result1}`);
+  }
+  const result2 = await resolveSecondChallenge(input);
+  if (result2) {
+    console.log(`The result of part 2 is ${result2}`);
+  }
+}
 
 const DATA_STRUCTURE =
   /Sensor at x=(?<sensorX>-?\d+), y=(?<sensorY>-?\d+): closest beacon is at x=(?<beaconX>-?\d+), y=(?<beaconY>-?\d+)/;
 
-function getData() {
-  const textFilePath = path.join(__dirname, "test_input.txt");
-  const data = fs.readFileSync(textFilePath, "utf-8").split("\n");
-  return data;
-}
-
-function getSensorsAndBeacons() {
-  const data = getData();
+  function getSensorsAndBeacons(input) {
+  const data = input.split("\n");
   const sensorsAndBeacons = data.map((line) => {
     const match = line.match(DATA_STRUCTURE);
     if (match) {
@@ -59,9 +66,9 @@ function getOccupiedPositionsInLine(sensorsAndBeacons, line, minX, maxX) {
         `Distance between sensor and beacon: ${distanceBetweenSensorAndBeacon}`,
       );
       for (let i = 0; i < maxX - minX; i++) {
-        console.log(
-          `Distance to sensor: ${getManhattanDistance(sensorAndBeacon.sensorX, sensorAndBeacon.sensorY, minX + i, line)}`,
-        );
+        // console.log(
+        //   `Distance to sensor: ${getManhattanDistance(sensorAndBeacon.sensorX, sensorAndBeacon.sensorY, minX + i, line)}`,
+        // );
         if (
           getManhattanDistance(
             sensorAndBeacon.sensorX,
@@ -100,8 +107,8 @@ function getMinAndMaxX(sensorsAndBeacons) {
   };
 }
 
-function main() {
-  const sensorsAndBeacons = getSensorsAndBeacons();
+async function resolveFirstChallenge(input) {
+  const sensorsAndBeacons = getSensorsAndBeacons(input);
   const line = 10;
   const { minX, maxX } = getMinAndMaxX(sensorsAndBeacons);
   const linePositions = getOccupiedPositionsInLine(
@@ -117,8 +124,9 @@ function main() {
   console.log(
     `There are ${solution} positions that cannot contain beacons in line ${line}`,
   );
+  return solution;
 }
 
-module.exports = {
-  main,
-};
+async function resolveSecondChallenge(input) {
+  console.log("Second challenge not implemented");
+}
