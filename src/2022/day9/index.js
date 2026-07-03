@@ -22,7 +22,7 @@ const directionDelta = {
 };
 
 async function resolveFirstChallenge(input) {
-  const rope = Array.from({ length: 2 }, (_) => ({ x: 0, y: 0 }));
+  const rope = Array.from({ length: 2 }, () => ({ x: 0, y: 0 }));
 
   const visitedPositions = new Set();
 
@@ -64,7 +64,7 @@ async function resolveFirstChallenge(input) {
 }
 
 async function resolveSecondChallenge(input) {
-  const rope = Array.from({ length: 10 }, (_) => ({ x: 0, y: 0 }));
+  const rope = Array.from({ length: 10 }, () => ({ x: 0, y: 0 }));
 
   const visitedPositions = new Set();
 
