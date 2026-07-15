@@ -5,11 +5,11 @@ export async function run() {
     .readFileSync(new URL(`./input.txt`, import.meta.url), "utf8")
     .trim();
   const result1 = await resolveFirstChallenge(input);
-  if (result1) {
+  if (result1 !== undefined) {
     console.log(`The result of part 1 is ${result1}`);
   }
   const result2 = await resolveSecondChallenge(input);
-  if (result2) {
+  if (result2 !== undefined) {
     console.log(`The result of part 2 is ${result2}`);
   }
 }
@@ -17,23 +17,26 @@ export async function run() {
 const DATA_STRUCTURE =
   /Sensor at x=(?<sensorX>-?\d+), y=(?<sensorY>-?\d+): closest beacon is at x=(?<beaconX>-?\d+), y=(?<beaconY>-?\d+)/;
 
-  function getSensorsAndBeacons(input) {
-  const data = input.split("\n");
+function getSensorsAndBeacons(input) {
+  const data = input.split("\n").filter(Boolean);
   const sensorsAndBeacons = data.map((line) => {
     const match = line.match(DATA_STRUCTURE);
-    if (match) {
-      const sensorX = parseInt(match.groups.sensorX, 10);
-      const sensorY = parseInt(match.groups.sensorY, 10);
-      const beaconX = parseInt(match.groups.beaconX, 10);
-      const beaconY = parseInt(match.groups.beaconY, 10);
-      return {
-        sensorX,
-        sensorY,
-        beaconX,
-        beaconY,
-      };
+    if (!match) {
+      throw new Error(`Invalid input line: ${line}`);
     }
-    return null;
+
+    const sensorX = Number.parseInt(match.groups.sensorX, 10);
+    const sensorY = Number.parseInt(match.groups.sensorY, 10);
+    const beaconX = Number.parseInt(match.groups.beaconX, 10);
+    const beaconY = Number.parseInt(match.groups.beaconY, 10);
+
+    return {
+      sensorX,
+      sensorY,
+      beaconX,
+      beaconY,
+      distance: getManhattanDistance(sensorX, sensorY, beaconX, beaconY),
+    };
   });
 
   return sensorsAndBeacons;
@@ -43,90 +46,74 @@ function getManhattanDistance(x1, y1, x2, y2) {
   return Math.abs(x1 - x2) + Math.abs(y1 - y2);
 }
 
-function getOccupiedPositionsInLine(sensorsAndBeacons, line, minX, maxX) {
-  const occupiedPositions = [];
-  occupiedPositions.fill(false, minX, maxX);
+function getCoveredSegmentInRow(instance, rowY) {
+  const verticalDistance = Math.abs(instance.sensorY - rowY);
+  if (verticalDistance > instance.distance) {
+    return null;
+  }
 
-  sensorsAndBeacons.forEach((sensorAndBeacon) => {
-    if (
-      (sensorAndBeacon.sensorY <= line && sensorAndBeacon.beaconY >= line) ||
-      (sensorAndBeacon.sensorY >= line && sensorAndBeacon.beaconY <= line)
-    ) {
-      console.log(
-        `Line from ${sensorAndBeacon.sensorY} to ${sensorAndBeacon.beaconY} crosses line ${line}`,
-      );
-
-      const distanceBetweenSensorAndBeacon = getManhattanDistance(
-        sensorAndBeacon.sensorX,
-        sensorAndBeacon.sensorY,
-        sensorAndBeacon.beaconX,
-        sensorAndBeacon.beaconY,
-      );
-      console.log(
-        `Distance between sensor and beacon: ${distanceBetweenSensorAndBeacon}`,
-      );
-      for (let i = 0; i < maxX - minX; i++) {
-        // console.log(
-        //   `Distance to sensor: ${getManhattanDistance(sensorAndBeacon.sensorX, sensorAndBeacon.sensorY, minX + i, line)}`,
-        // );
-        if (
-          getManhattanDistance(
-            sensorAndBeacon.sensorX,
-            sensorAndBeacon.sensorY,
-            minX + i,
-            line,
-          ) <= distanceBetweenSensorAndBeacon
-        ) {
-          occupiedPositions[i] = true;
-        }
-      }
-    }
-  });
-
-  return occupiedPositions;
-}
-
-function getMinAndMaxX(sensorsAndBeacons) {
-  const minXSensor = Math.min(
-    ...sensorsAndBeacons.map((sensorAndBeacon) => sensorAndBeacon.sensorX),
-  );
-  const minXBeacon = Math.min(
-    ...sensorsAndBeacons.map((sensorAndBeacon) => sensorAndBeacon.beaconX),
-  );
-  const minX = Math.min(minXSensor, minXBeacon);
-  const maxXSensor = Math.max(
-    ...sensorsAndBeacons.map((sensorAndBeacon) => sensorAndBeacon.sensorX),
-  );
-  const maxXBeacon = Math.max(
-    ...sensorsAndBeacons.map((sensorAndBeacon) => sensorAndBeacon.beaconX),
-  );
-  const maxX = Math.max(maxXSensor, maxXBeacon);
+  const horizontalReach = instance.distance - verticalDistance;
   return {
-    minX,
-    maxX,
+    begin: instance.sensorX - horizontalReach,
+    end: instance.sensorX + horizontalReach,
   };
 }
 
-async function resolveFirstChallenge(input) {
-  const sensorsAndBeacons = getSensorsAndBeacons(input);
-  const line = 10;
-  const { minX, maxX } = getMinAndMaxX(sensorsAndBeacons);
-  const linePositions = getOccupiedPositionsInLine(
-    sensorsAndBeacons,
-    line,
-    minX,
-    maxX,
-  );
-  const solution = linePositions.filter((position) => {
-    position = true;
-  }).length;
+function mergeSegments(segments) {
+  if (segments.length === 0) {
+    return [];
+  }
 
-  console.log(
-    `There are ${solution} positions that cannot contain beacons in line ${line}`,
+  const sorted = [...segments].sort((a, b) => a.begin - b.begin);
+  const merged = [sorted[0]];
+
+  for (let i = 1; i < sorted.length; i++) {
+    const current = sorted[i];
+    const last = merged[merged.length - 1];
+
+    if (current.begin <= last.end + 1) {
+      last.end = Math.max(last.end, current.end);
+    } else {
+      merged.push(current);
+    }
+  }
+
+  return merged;
+}
+
+async function resolveFirstChallenge(input) {
+  const TARGET_ROW_Y = 2_000_000;
+  const sensorsAndBeacons = getSensorsAndBeacons(input);
+
+  const coveredSegments = sensorsAndBeacons
+    .map((instance) => getCoveredSegmentInRow(instance, TARGET_ROW_Y))
+    .filter(Boolean);
+
+  const mergedSegments = mergeSegments(coveredSegments);
+  let solution = mergedSegments.reduce(
+    (total, segment) => total + (segment.end - segment.begin + 1),
+    0,
   );
+
+  const beaconsInTargetRow = new Set(
+    sensorsAndBeacons
+      .filter((instance) => instance.beaconY === TARGET_ROW_Y)
+      .map((instance) => instance.beaconX),
+  );
+
+  for (const beaconX of beaconsInTargetRow) {
+    const isInsideCoveredSegment = mergedSegments.some(
+      (segment) => beaconX >= segment.begin && beaconX <= segment.end,
+    );
+    if (isInsideCoveredSegment) {
+      solution -= 1;
+    }
+  }
+
   return solution;
 }
 
 async function resolveSecondChallenge(input) {
+  void input;
   console.log("Second challenge not implemented");
 }
