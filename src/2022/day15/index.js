@@ -114,6 +114,45 @@ async function resolveFirstChallenge(input) {
 }
 
 async function resolveSecondChallenge(input) {
-  void input;
-  console.log("Second challenge not implemented");
+  const sensorsAndBeacons = getSensorsAndBeacons(input);
+  const MIN_COORDINATE = 0;
+  const MAX_COORDINATE = 4_000_000;
+
+  for (let rowY = MIN_COORDINATE; rowY <= MAX_COORDINATE; rowY++) {
+    const coveredSegments = sensorsAndBeacons
+      .map((instance) => getCoveredSegmentInRow(instance, rowY))
+      .filter(Boolean)
+      .map((segment) => ({
+        begin: Math.max(segment.begin, MIN_COORDINATE),
+        end: Math.min(segment.end, MAX_COORDINATE),
+      }))
+      .filter((segment) => segment.begin <= segment.end);
+
+    const mergedSegments = mergeSegments(coveredSegments);
+    if (mergedSegments.length === 0) {
+      return rowY;
+    }
+
+    if (mergedSegments[0].begin > MIN_COORDINATE) {
+      return rowY;
+    }
+
+    for (let i = 0; i < mergedSegments.length - 1; i++) {
+      const current = mergedSegments[i];
+      const next = mergedSegments[i + 1];
+
+      if (next.begin > current.end + 1) {
+        const beaconX = current.end + 1;
+        return beaconX * 4_000_000 + rowY;
+      }
+    }
+
+    const lastSegment = mergedSegments[mergedSegments.length - 1];
+    if (lastSegment.end < MAX_COORDINATE) {
+      const beaconX = lastSegment.end + 1;
+      return beaconX * 4_000_000 + rowY;
+    }
+  }
+
+  throw new Error("No distress beacon found in the search space");
 }
